@@ -966,7 +966,16 @@ static void statement(Compiler *c) {
     }
 }
 
+void relay_global_scope_init(RelayGlobalScope *scope) {
+    memset(scope, 0, sizeof(*scope));
+}
+
 bool relay_compile(const char *source, Chunk *out_chunk, char *err_buffer, size_t err_size) {
+    return relay_compile_in_scope(source, out_chunk, err_buffer, err_size, NULL);
+}
+
+bool relay_compile_in_scope(const char *source, Chunk *out_chunk, char *err_buffer,
+                            size_t err_size, RelayGlobalScope *scope) {
     Compiler c;
     lexer_init(&c.lexer, source);
     memset(&c.current, 0, sizeof(c.current));
@@ -975,6 +984,12 @@ bool relay_compile(const char *source, Chunk *out_chunk, char *err_buffer, size_
     c.had_error = false;
     c.local_count = 0;
     c.global_count = 0;
+    if (scope) {
+        for (int i = 0; i < scope->count && i < 256; ++i) {
+            memcpy(c.globals[i].name, scope->names[i], sizeof(c.globals[i].name));
+        }
+        c.global_count = scope->count;
+    }
     c.scope_depth = 0;
     c.sub_count = 0;
     memset(c.error_msg, 0, sizeof(c.error_msg));
@@ -998,5 +1013,11 @@ bool relay_compile(const char *source, Chunk *out_chunk, char *err_buffer, size_
         return false;
     }
 
+    if (scope) {
+        for (int i = scope->count; i < c.global_count; ++i) {
+            memcpy(scope->names[i], c.globals[i].name, sizeof(scope->names[i]));
+        }
+        scope->count = c.global_count;
+    }
     return true;
 }
