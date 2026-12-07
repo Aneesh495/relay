@@ -226,10 +226,15 @@ void vm_init(VM *vm) {
 
 void vm_free(VM *vm) {
     vm_reset_stack(vm);
-    for (size_t i = 0; i < vm->global_count; ++i) {
+    /* Compiled code stores into slots by index (OP_STORE_GLOBAL) without
+     * going through vm_define_global, so global_count only covers host
+     * defined names. Release every slot; unused ones hold nil. */
+    for (size_t i = 0; i < RELAY_GLOBALS_MAX; ++i) {
         val_release(vm->globals[i]);
+        vm->globals[i] = val_nil();
         if (vm->global_names[i]) {
             free(vm->global_names[i]);
+            vm->global_names[i] = NULL;
         }
     }
     vm->global_count = 0;
