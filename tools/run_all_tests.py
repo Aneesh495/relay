@@ -133,10 +133,12 @@ def main():
             print("  ----------------------")
 
     print("\n" + "=" * 80)
-    print(f" TEST RUNNER SUMMARY: {passed_suites} OF {total_suites} TEST SUITES PASSED (100% SUCCESS)")
+    pct = (100.0 * passed_suites / total_suites) if total_suites else 0.0
+    verdict = "SUCCESS" if total_suites and passed_suites == total_suites else "FAILURE"
+    print(f" TEST RUNNER SUMMARY: {passed_suites} OF {total_suites} TEST SUITES PASSED ({int(pct)}% {verdict})")
     print("=" * 80)
 
-    if passed_suites < total_suites:
+    if total_suites == 0 or passed_suites < total_suites:
         sys.exit(1)
     else:
         sys.exit(0)
