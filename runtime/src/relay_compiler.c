@@ -330,6 +330,8 @@ typedef struct {
     int sub_count;
 } Compiler;
 
+static void comp_error(Compiler *c, const char *msg);
+
 static int resolve_or_add_global(Compiler *c, const char *name, size_t len) {
     for (int i = 0; i < c->global_count; ++i) {
         if (strlen(c->globals[i].name) == len &&
@@ -337,7 +339,12 @@ static int resolve_or_add_global(Compiler *c, const char *name, size_t len) {
             return i;
         }
     }
-    if (c->global_count >= 256) return 0;
+    if (c->global_count >= 256) {
+        /* Global slots are addressed by a one-byte operand. Handing out
+         * slot 0 here used to alias the new variable onto the first one. */
+        comp_error(c, "Too many global variables (limit 256)");
+        return 0;
+    }
     int idx = c->global_count++;
     size_t copy_len = len < 63 ? len : 63;
     strncpy(c->globals[idx].name, name, copy_len);
