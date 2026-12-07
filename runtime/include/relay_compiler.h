@@ -102,4 +102,19 @@ const char *token_type_name(TokenType type);
 /* Compilation Interface */
 bool relay_compile(const char *source, Chunk *out_chunk, char *err_buffer, size_t err_size);
 
+/* Global variable names that persist across several compilations, so that
+ * separately compiled snippets (one REPL line at a time) running on the same
+ * VM agree on which slot each variable lives in. */
+typedef struct {
+    char names[256][64];
+    int count;
+} RelayGlobalScope;
+
+void relay_global_scope_init(RelayGlobalScope *scope);
+
+/* Like relay_compile, but resolves globals against `scope` and, on success,
+ * records any new names in it. A NULL scope behaves like relay_compile. */
+bool relay_compile_in_scope(const char *source, Chunk *out_chunk, char *err_buffer,
+                            size_t err_size, RelayGlobalScope *scope);
+
 #endif /* RELAY_COMPILER_H */

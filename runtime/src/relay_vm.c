@@ -320,6 +320,9 @@ int vm_run(VM *vm, Chunk *chunk) {
     if (!chunk || chunk->count == 0) {
         return 0;
     }
+    /* A VM is reused across runs (the REPL runs one chunk per line), so a
+     * previous OP_HALT must not stop this chunk before it starts. */
+    vm->halted = false;
     vm->main_chunk = chunk;
     vm->frame_count = 1;
     vm->frames[0].chunk = chunk;
