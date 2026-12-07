@@ -126,12 +126,49 @@ static void test_global_slot_overflow(void) {
     free(src);
 }
 
+/* Regression: the REPL compiles and runs one line at a time on the same VM.
+ * vm_run never cleared the halted flag set by the first line's OP_HALT, so
+ * every later line was a no-op, and each line restarted global slot
+ * numbering at 0, so X and Y typed on separate lines shared a slot. */
+static void test_repl_lines_share_vm_and_globals(void) {
+    const char *lines[] = { "X = 5", "Y = 7", "Z = X + Y" };
+    RelayGlobalScope scope;
+    relay_global_scope_init(&scope);
+
+    VM vm;
+    vm_init(&vm);
+    relay_register_host_syscalls(&vm);
+
+    for (size_t i = 0; i < sizeof(lines) / sizeof(lines[0]); ++i) {
+        Chunk chunk;
+        chunk_init(&chunk);
+        char err_buf[256] = {0};
+        bool ok = relay_compile_in_scope(lines[i], &chunk, err_buf, sizeof(err_buf), &scope);
+        TEST_ASSERT(ok, "REPL line compiles in a shared scope");
+        if (ok) {
+            vm_run(&vm, &chunk);
+        }
+        chunk_free(&chunk);
+    }
+
+    TEST_ASSERT(scope.count == 3, "Shared scope assigned three distinct global slots");
+    TEST_ASSERT(vm.globals[0].type == VAL_INT && vm.globals[0].as.int_val == 5,
+                "X keeps its value after later lines");
+    TEST_ASSERT(vm.globals[1].type == VAL_INT && vm.globals[1].as.int_val == 7,
+                "Y lives in its own slot");
+    TEST_ASSERT(vm.globals[2].type == VAL_INT && vm.globals[2].as.int_val == 12,
+                "A later line runs and sees earlier globals");
+
+    vm_free(&vm);
+}
+
 int main(void) {
     printf("=== Running Relay Compiler Unit Tests ===\n");
     test_lexer_tokens();
     test_compiler_and_run();
     test_lexer_error_location();
     test_global_slot_overflow();
+    test_repl_lines_share_vm_and_globals();
 
     printf("Results: %d/%d tests passed.\n", g_tests_passed, g_tests_run);
     return (g_tests_passed == g_tests_run) ? 0 : 1;
