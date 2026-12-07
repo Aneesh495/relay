@@ -2,8 +2,9 @@
 # Build system definition
 
 CC ?= clang
-CFLAGS ?= -std=c99 -Wall -Wextra -pedantic -O3 -Iruntime/include -pthread -lm
-DEBUG_CFLAGS ?= -std=c99 -Wall -Wextra -pedantic -g -O0 -Iruntime/include -pthread -lm
+CFLAGS ?= -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -pedantic -O3 -Iruntime/include -pthread
+DEBUG_CFLAGS ?= -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -pedantic -g -O0 -Iruntime/include -pthread
+LDLIBS ?= -lm
 
 BIN_DIR := bin
 SRC_DIR := runtime/src
@@ -28,7 +29,7 @@ $(BIN_DIR)/%.o: $(SRC_DIR)/%.c | $(BIN_DIR)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(TARGET): $(SRCS) | $(BIN_DIR)
-	$(CC) $(CFLAGS) $(SRCS) -o $(TARGET)
+	$(CC) $(CFLAGS) $(SRCS) -o $(TARGET) $(LDLIBS)
 
 test-native: $(TEST_VM_TARGET) $(TEST_COMPILER_TARGET)
 	@echo "==> Running native C runtime tests..."
@@ -36,10 +37,10 @@ test-native: $(TEST_VM_TARGET) $(TEST_COMPILER_TARGET)
 	./$(TEST_COMPILER_TARGET)
 
 $(TEST_VM_TARGET): $(TEST_DIR)/test_vm.c $(OBJS) | $(BIN_DIR)
-	$(CC) $(CFLAGS) $< $(OBJS) -o $@
+	$(CC) $(CFLAGS) $< $(OBJS) -o $@ $(LDLIBS)
 
 $(TEST_COMPILER_TARGET): $(TEST_DIR)/test_compiler.c $(OBJS) | $(BIN_DIR)
-	$(CC) $(CFLAGS) $< $(OBJS) -o $@
+	$(CC) $(CFLAGS) $< $(OBJS) -o $@ $(LDLIBS)
 
 test-basic: $(TARGET)
 	@echo "==> Running BASIC test suite via native engine and Python runner..."
