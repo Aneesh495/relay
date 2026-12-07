@@ -72,6 +72,9 @@ static void run_repl(void) {
     vm_init(&vm);
     relay_register_host_syscalls(&vm);
 
+    RelayGlobalScope globals;
+    relay_global_scope_init(&globals);
+
     char line[1024];
     for (;;) {
         printf("relay> ");
@@ -96,7 +99,7 @@ static void run_repl(void) {
         chunk_init(&chunk);
 
         char err_buf[512] = {0};
-        if (!relay_compile(line, &chunk, err_buf, sizeof(err_buf))) {
+        if (!relay_compile_in_scope(line, &chunk, err_buf, sizeof(err_buf), &globals)) {
             printf("Error: %s\n", err_buf);
             chunk_free(&chunk);
             continue;
