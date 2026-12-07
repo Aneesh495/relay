@@ -8,6 +8,7 @@
 #include "relay_historian.h"
 #include "relay_modbus.h"
 #include "relay_ffi.h"
+#include "relay_compiler.h"
 
 static int g_tests_run = 0;
 static int g_tests_passed = 0;
@@ -116,6 +117,37 @@ static void test_modbus_crc(void) {
     TEST_ASSERT(crc == 0x0A84, "Modbus RTU CRC-16 calculation matches standard test vector");
 }
 
+/* Regression: compiled programs store globals by slot index without
+ * bumping vm->global_count, so vm_free skipped them and leaked the final
+ * value of every BASIC global (ASan flagged it at exit). */
+static void test_vm_free_releases_compiled_globals(void) {
+    Chunk chunk;
+    chunk_init(&chunk);
+    char err_buf[256] = {0};
+    bool ok = relay_compile("S$ = \"held\"\n", &chunk, err_buf, sizeof(err_buf));
+    TEST_ASSERT(ok, "Compiled string global assignment");
+    if (!ok) return;
+
+    VM vm;
+    vm_init(&vm);
+    TEST_ASSERT(vm_run(&vm, &chunk) == 0, "Ran string global assignment");
+
+    Value held = vm.globals[0];
+    TEST_ASSERT(held.type == VAL_STRING, "Global slot 0 holds the string");
+    if (held.type != VAL_STRING) {
+        vm_free(&vm);
+        chunk_free(&chunk);
+        return;
+    }
+    val_retain(held);
+    chunk_free(&chunk); /* drop the constant pool's reference first */
+    uint32_t before = held.as.string_val->ref_count;
+    vm_free(&vm);
+    TEST_ASSERT(held.as.string_val->ref_count == before - 1,
+                "vm_free drops the reference held by a compiled global");
+    val_release(held);
+}
+
 int main(void) {
     printf("=== Running Relay VM & Subsystem Unit Tests ===\n");
     test_vm_values();
@@ -123,6 +155,7 @@ int main(void) {
     test_tag_engine();
     test_historian_sdt();
     test_modbus_crc();
+    test_vm_free_releases_compiled_globals();
 
     printf("Results: %d/%d tests passed.\n", g_tests_passed, g_tests_run);
     return (g_tests_passed == g_tests_run) ? 0 : 1;
