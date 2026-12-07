@@ -417,7 +417,32 @@ static void patch_jump(Compiler *c, size_t offset) {
 }
 
 
+/* True when two constants are interchangeable. Doubles are compared bitwise
+ * so 0.0 and -0.0 (and NaNs) stay distinct. */
+static bool constants_equal(Value a, Value b) {
+    if (a.type != b.type) return false;
+    switch (a.type) {
+        case VAL_INT:
+            return a.as.int_val == b.as.int_val;
+        case VAL_DOUBLE:
+            return memcmp(&a.as.double_val, &b.as.double_val, sizeof(double)) == 0;
+        case VAL_STRING:
+            return a.as.string_val->length == b.as.string_val->length &&
+                   memcmp(a.as.string_val->chars, b.as.string_val->chars,
+                          a.as.string_val->length) == 0;
+        default:
+            return false;
+    }
+}
+
+/* Reuses an existing pool slot for a repeated literal so a program is not
+ * limited to 256 literal occurrences. */
 static int add_constant(Compiler *c, Value val) {
+    for (size_t i = 0; i < c->chunk->const_count; ++i) {
+        if (constants_equal(c->chunk->constants[i], val)) {
+            return (int)i;
+        }
+    }
     size_t idx = chunk_add_constant(c->chunk, val);
     if (idx > 255) {
         comp_error(c, "Too many constants in chunk");
