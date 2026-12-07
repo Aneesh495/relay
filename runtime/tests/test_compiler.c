@@ -66,10 +66,37 @@ static void test_compiler_and_run(void) {
     vm_free(&vm);
 }
 
+static void expect_compile_error(const char *source, const char *expected, const char *msg) {
+    Chunk chunk;
+    chunk_init(&chunk);
+    char err_buf[256] = {0};
+    bool ok = relay_compile(source, &chunk, err_buf, sizeof(err_buf));
+    TEST_ASSERT(!ok && strcmp(err_buf, expected) == 0, msg);
+    if (ok || strcmp(err_buf, expected) != 0) {
+        fprintf(stderr, "  expected: %s\n  got:      %s\n", expected, err_buf);
+    }
+    chunk_free(&chunk);
+}
+
+/* Lexer errors must point at the offending character, not at the token
+ * before it (which does not exist when the error is the first token). */
+static void test_lexer_error_location(void) {
+    expect_compile_error("@\n",
+        "[Line 1, Col 1] Error: Unexpected character",
+        "Lexer error on first token reports line 1, col 1");
+    expect_compile_error("PRINT 1\nx = 2 @ 3\n",
+        "[Line 2, Col 7] Error: Unexpected character",
+        "Lexer error reports the bad character's line and column");
+    expect_compile_error("PRINT \"abc\n",
+        "[Line 1, Col 7] Error: Unterminated string literal",
+        "Unterminated string reports where the literal starts");
+}
+
 int main(void) {
     printf("=== Running Relay Compiler Unit Tests ===\n");
     test_lexer_tokens();
     test_compiler_and_run();
+    test_lexer_error_location();
 
     printf("Results: %d/%d tests passed.\n", g_tests_passed, g_tests_run);
     return (g_tests_passed == g_tests_run) ? 0 : 1;
