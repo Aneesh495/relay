@@ -52,13 +52,15 @@ static Token make_token(Lexer *lexer, TokenType type, const char *start, size_t 
     return t;
 }
 
-static Token error_token(Lexer *lexer, const char *msg) {
+/* Error tokens carry the position where the offending token starts. */
+static Token error_token(Lexer *lexer, const char *msg, uint32_t line, uint32_t col) {
+    (void)lexer;
     Token t;
     t.type = TOK_ERROR;
     t.start = msg;
     t.length = strlen(msg);
-    t.line = lexer->line;
-    t.col = lexer->col;
+    t.line = line;
+    t.col = col;
     return t;
 }
 
@@ -179,7 +181,7 @@ Token lexer_next_token(Lexer *lexer) {
             advance(lexer);
         }
         if (is_at_end(lexer)) {
-            return error_token(lexer, "Unterminated string literal");
+            return error_token(lexer, "Unterminated string literal", line, col);
         }
         size_t len = (size_t)(lexer->current - str_start);
         advance(lexer); /* Skip closing quote */
@@ -223,7 +225,7 @@ Token lexer_next_token(Lexer *lexer) {
         return make_token(lexer, kw, start, len, line, col);
     }
 
-    return error_token(lexer, "Unexpected character");
+    return error_token(lexer, "Unexpected character", line, col);
 }
 
 const char *token_type_name(TokenType type) {
@@ -343,11 +345,15 @@ static int resolve_or_add_global(Compiler *c, const char *name, size_t len) {
     return idx;
 }
 
-static void comp_error(Compiler *c, const char *msg) {
+static void comp_error_at(Compiler *c, const Token *tok, const char *msg) {
     if (c->had_error) return;
     c->had_error = true;
     snprintf(c->error_msg, sizeof(c->error_msg), "[Line %u, Col %u] Error: %s",
-             c->previous.line, c->previous.col, msg);
+             tok->line, tok->col, msg);
+}
+
+static void comp_error(Compiler *c, const char *msg) {
+    comp_error_at(c, &c->previous, msg);
 }
 
 static void comp_advance(Compiler *c) {
@@ -355,7 +361,7 @@ static void comp_advance(Compiler *c) {
     for (;;) {
         c->current = lexer_next_token(&c->lexer);
         if (c->current.type != TOK_ERROR) break;
-        comp_error(c, c->current.start);
+        comp_error_at(c, &c->current, c->current.start);
     }
 }
 
@@ -956,6 +962,8 @@ static void statement(Compiler *c) {
 bool relay_compile(const char *source, Chunk *out_chunk, char *err_buffer, size_t err_size) {
     Compiler c;
     lexer_init(&c.lexer, source);
+    memset(&c.current, 0, sizeof(c.current));
+    memset(&c.previous, 0, sizeof(c.previous));
     c.chunk = out_chunk;
     c.had_error = false;
     c.local_count = 0;
