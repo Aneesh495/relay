@@ -92,11 +92,46 @@ static void test_lexer_error_location(void) {
         "Unterminated string reports where the literal starts");
 }
 
+/* Regression: the 257th distinct global was silently given slot 0, so
+ * writing it overwrote the first variable. It must be a compile error. */
+static void test_global_slot_overflow(void) {
+    char *src = malloc(16 * 300);
+    TEST_ASSERT(src != NULL, "Allocated global overflow source");
+    if (!src) return;
+
+    /* Copy V0 around so the program uses a single constant. */
+    size_t n = (size_t)sprintf(src, "V0 = 1\n");
+    for (int i = 1; i < 256; ++i) {
+        n += (size_t)sprintf(src + n, "V%d = V0\n", i);
+    }
+    Chunk chunk;
+    chunk_init(&chunk);
+    char err_buf[256] = {0};
+    bool ok = relay_compile(src, &chunk, err_buf, sizeof(err_buf));
+    TEST_ASSERT(ok, "256 distinct globals still compile");
+    chunk_free(&chunk);
+
+    sprintf(src + n, "V256 = V0\n");
+    chunk_init(&chunk);
+    memset(err_buf, 0, sizeof(err_buf));
+    ok = relay_compile(src, &chunk, err_buf, sizeof(err_buf));
+    TEST_ASSERT(!ok && strstr(err_buf, "Too many global variables") != NULL,
+                "257th distinct global is rejected instead of aliasing slot 0");
+    if (ok) {
+        fprintf(stderr, "  compiled without error\n");
+    } else if (!strstr(err_buf, "Too many global variables")) {
+        fprintf(stderr, "  got: %s\n", err_buf);
+    }
+    chunk_free(&chunk);
+    free(src);
+}
+
 int main(void) {
     printf("=== Running Relay Compiler Unit Tests ===\n");
     test_lexer_tokens();
     test_compiler_and_run();
     test_lexer_error_location();
+    test_global_slot_overflow();
 
     printf("Results: %d/%d tests passed.\n", g_tests_passed, g_tests_run);
     return (g_tests_passed == g_tests_run) ? 0 : 1;
