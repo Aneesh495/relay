@@ -162,6 +162,29 @@ static void test_repl_lines_share_vm_and_globals(void) {
     vm_free(&vm);
 }
 
+/* Regression: every literal used its own constant slot, so a program with
+ * more than 256 literal occurrences failed with "Too many constants" even if
+ * they were all the same few values. */
+static void test_repeated_literals_share_constants(void) {
+    char *src = malloc(64 * 400);
+    TEST_ASSERT(src != NULL, "Allocated literal source");
+    if (!src) return;
+    size_t n = (size_t)sprintf(src, "DIM total AS INTEGER\ntotal = 0\n");
+    for (int i = 0; i < 400; ++i) {
+        n += (size_t)sprintf(src + n, "total = total + 1\nPRINT \"x\"\nPRINT 2.5\n");
+        if (n > 64 * 400 - 100) break;
+    }
+    Chunk chunk;
+    chunk_init(&chunk);
+    char err_buf[256] = {0};
+    bool ok = relay_compile(src, &chunk, err_buf, sizeof(err_buf));
+    TEST_ASSERT(ok, "400 repeated literals compile");
+    if (!ok) fprintf(stderr, "  got: %s\n", err_buf);
+    TEST_ASSERT(chunk.const_count <= 8, "repeated literals reuse constant slots");
+    chunk_free(&chunk);
+    free(src);
+}
+
 int main(void) {
     printf("=== Running Relay Compiler Unit Tests ===\n");
     test_lexer_tokens();
@@ -169,6 +192,7 @@ int main(void) {
     test_lexer_error_location();
     test_global_slot_overflow();
     test_repl_lines_share_vm_and_globals();
+    test_repeated_literals_share_constants();
 
     printf("Results: %d/%d tests passed.\n", g_tests_passed, g_tests_run);
     return (g_tests_passed == g_tests_run) ? 0 : 1;
