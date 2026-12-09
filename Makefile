@@ -62,8 +62,7 @@ bench: $(TARGET)
 clean:
 	rm -rf $(BIN_DIR)
 	find . -type d -name "__pycache__" -exec rm -rf {} +
-	find . -type f -name "*.wal" -delete
-	find . -type f -name "*.log" -delete
+	@echo "Runtime WAL and log files were kept."
 
 help:
 	@echo "Relay Build Targets:"
@@ -73,4 +72,4 @@ help:
 	@echo "  test-basic   Run BASIC integration tests"
 	@echo "  verify       Run strict zero em-dash and scale verifications"
 	@echo "  bench        Run execution benchmarks"
-	@echo "  clean        Remove build artifacts and transient logs"
+	@echo "  clean        Remove build artifacts while preserving runtime state"
