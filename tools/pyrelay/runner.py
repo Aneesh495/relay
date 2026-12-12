@@ -2,6 +2,7 @@
 CLI Runner for executing Relay BASIC programs with the Python Reference Engine.
 """
 
+import argparse
 import sys
 try:
     from .lexer import Lexer
@@ -26,17 +27,18 @@ def run_file(file_path: str) -> Interpreter:
         source = f.read()
     return run_source(source)
 
-def main():
-    if len(sys.argv) < 2:
-        print("Usage: python3 -m tools.pyrelay.runner <source.bas>")
-        sys.exit(1)
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Run a BASIC program in the Relay reference engine.")
+    parser.add_argument("source", metavar="source.bas", help="path to one BASIC source file")
+    args = parser.parse_args()
 
-    file_path = sys.argv[1]
     try:
-        run_file(file_path)
+        run_file(args.source)
     except Exception as e:
         print(f"Execution Error: {e}", file=sys.stderr)
-        sys.exit(1)
+        return 1
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
