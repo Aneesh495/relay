@@ -39,6 +39,30 @@ class TestReferenceCLI(unittest.TestCase):
         self.assertEqual(result.stdout, "")
         self.assertIn("unrecognized arguments", result.stderr)
 
+    def test_signed_integer_arithmetic_matches_native_basic(self):
+        program = """PRINT -7 \\ 3
+PRINT 7 \\ (-3)
+PRINT -7 MOD 3
+PRINT 7 MOD (-3)
+PRINT 7.8 \\ 2.9
+PRINT -7.8 MOD 2.9
+PRINT 9 \\ 0.5
+PRINT 9 MOD (-0.5)
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory, "integer arithmetic.bas")
+            source.write_text(program, encoding="utf-8")
+            stdout = self.run_cli(str(source))
+            self.assertEqual(stdout.returncode, 0, stdout.stderr)
+            expected = ["-2", "-2", "-1", "1", "3", "-1", "0", "0"]
+            self.assertEqual(stdout.stdout.split(), expected)
+            native = ROOT / "bin" / "relay"
+            if native.is_file():
+                result = subprocess.run([str(native), "run", str(source)], cwd=directory,
+                                        text=True, capture_output=True, timeout=10)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.split(), expected)
+
     def test_missing_source_is_runtime_error(self):
         with tempfile.TemporaryDirectory() as directory:
             missing = str(Path(directory) / "does not exist.bas")
