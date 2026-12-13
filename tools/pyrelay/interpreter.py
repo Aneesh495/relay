@@ -225,10 +225,17 @@ class Interpreter:
                 return left * right
             if node.op == TokenType.SLASH:
                 return (left / right) if abs(right) > 1e-15 else 0.0
-            if node.op == TokenType.BACKSLASH:
-                return int(left // right) if right != 0 else 0
-            if node.op == TokenType.MOD:
-                return int(left % right) if right != 0 else 0
+            if node.op in (TokenType.BACKSLASH, TokenType.MOD):
+                # The native VM truncates operands and the quotient toward zero.
+                numerator, denominator = int(left), int(right)
+                if denominator == 0:
+                    return 0
+                quotient = abs(numerator) // abs(denominator)
+                if (numerator < 0) != (denominator < 0):
+                    quotient = -quotient
+                if node.op == TokenType.BACKSLASH:
+                    return quotient
+                return numerator - quotient * denominator
             if node.op == TokenType.CARET:
                 return math.pow(left, right)
 
