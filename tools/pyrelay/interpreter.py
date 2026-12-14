@@ -208,7 +208,9 @@ class Interpreter:
             if node.op == TokenType.MINUS:
                 return -val
             if node.op == TokenType.NOT:
-                return 0 if self._is_truthy(val) else 1
+                # The VM truncates numeric operands and treats other values as zero.
+                integer = int(val) if isinstance(val, (int, float)) else 0
+                return 1 if integer == 0 else 0
             return val
 
         if isinstance(node, BinaryOpNode):
