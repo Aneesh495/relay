@@ -63,6 +63,28 @@ PRINT 9 MOD (-0.5)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout.split(), expected)
 
+    def test_not_matches_native_integer_coercion(self):
+        program = """PRINT NOT 0.5
+PRINT NOT (-0.5)
+PRINT NOT 2.5
+PRINT NOT 0
+PRINT NOT "label"
+"""
+        expected = ["1", "1", "0", "1", "1"]
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory, "logical not.bas")
+            source.write_text(program, encoding="utf-8")
+            native = ROOT / "bin" / "relay"
+            if native.is_file():
+                result = subprocess.run([str(native), "run", str(source)], cwd=directory,
+                                        text=True, capture_output=True, timeout=10)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.split(), expected)
+
+            reference = self.run_cli(str(source))
+            self.assertEqual(reference.returncode, 0, reference.stderr)
+            self.assertEqual(reference.stdout.split(), expected)
+
     def test_missing_source_is_runtime_error(self):
         with tempfile.TemporaryDirectory() as directory:
             missing = str(Path(directory) / "does not exist.bas")
