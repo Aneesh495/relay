@@ -85,6 +85,28 @@ PRINT NOT "label"
             self.assertEqual(reference.returncode, 0, reference.stderr)
             self.assertEqual(reference.stdout.split(), expected)
 
+    def test_bitwise_operators_match_native_operand_coercion(self):
+        program = """PRINT "unused" AND 7
+PRINT 4 OR "unused"
+PRINT "unused" XOR 6
+PRINT (-2.9) AND 7.8
+PRINT 4 OR 2
+PRINT 7 XOR 3
+"""
+        expected = ["0", "4", "6", "6", "6", "4"]
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory, "bitwise operands.bas")
+            source.write_text(program, encoding="utf-8")
+            native = ROOT / "bin" / "relay"
+            if native.is_file():
+                result = subprocess.run([str(native), "run", str(source)], cwd=directory,
+                                        text=True, capture_output=True, timeout=10)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.split(), expected)
+            reference = self.run_cli(str(source))
+            self.assertEqual(reference.returncode, 0, reference.stderr)
+            self.assertEqual(reference.stdout.split(), expected)
+
     def test_missing_source_is_runtime_error(self):
         with tempfile.TemporaryDirectory() as directory:
             missing = str(Path(directory) / "does not exist.bas")
