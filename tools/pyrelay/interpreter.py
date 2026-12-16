@@ -70,6 +70,11 @@ class SdtSeries:
         self.slope_upper = 1e30
         self.slope_lower = -1e30
 
+def _bitwise_operand(value: Any) -> int:
+    """Match the VM's integer truncation and zero for nonnumeric values."""
+    return int(value) if isinstance(value, (int, float)) else 0
+
+
 class Interpreter:
     def __init__(self):
         self.global_env = Environment()
@@ -209,7 +214,7 @@ class Interpreter:
                 return -val
             if node.op == TokenType.NOT:
                 # The VM truncates numeric operands and treats other values as zero.
-                integer = int(val) if isinstance(val, (int, float)) else 0
+                integer = _bitwise_operand(val)
                 return 1 if integer == 0 else 0
             return val
 
@@ -255,11 +260,11 @@ class Interpreter:
                 return 1 if left >= right else 0
 
             if node.op == TokenType.AND:
-                return int(left) & int(right)
+                return _bitwise_operand(left) & _bitwise_operand(right)
             if node.op == TokenType.OR:
-                return int(left) | int(right)
+                return _bitwise_operand(left) | _bitwise_operand(right)
             if node.op == TokenType.XOR:
-                return int(left) ^ int(right)
+                return _bitwise_operand(left) ^ _bitwise_operand(right)
 
         return 0.0
 
