@@ -194,7 +194,7 @@ class Lexer:
                 self._advance()
                 tokens.append(Token(TokenType.SEMICOLON, ";", start_line, start_col))
                 continue
-            if c == ".":
+            if c == "." and not self._peek_next().isdigit():
                 self._advance()
                 tokens.append(Token(TokenType.DOT, ".", start_line, start_col))
                 continue

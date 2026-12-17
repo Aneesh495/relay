@@ -151,7 +151,9 @@ Token lexer_next_token(Lexer *lexer) {
     if (c == ')') return make_token(lexer, TOK_RPAREN, start, 1, line, col);
     if (c == ',') return make_token(lexer, TOK_COMMA, start, 1, line, col);
     if (c == ';') return make_token(lexer, TOK_SEMICOLON, start, 1, line, col);
-    if (c == '.') return make_token(lexer, TOK_DOT, start, 1, line, col);
+    if (c == '.' && !isdigit((unsigned char)peek(lexer))) {
+        return make_token(lexer, TOK_DOT, start, 1, line, col);
+    }
     if (c == '+') return make_token(lexer, TOK_PLUS, start, 1, line, col);
     if (c == '-') return make_token(lexer, TOK_MINUS, start, 1, line, col);
     if (c == '*') return make_token(lexer, TOK_STAR, start, 1, line, col);
@@ -194,7 +196,7 @@ Token lexer_next_token(Lexer *lexer) {
         while (isdigit((unsigned char)peek(lexer))) {
             advance(lexer);
         }
-        if (peek(lexer) == '.' && isdigit((unsigned char)peek_next(lexer))) {
+        if (!is_float && peek(lexer) == '.' && isdigit((unsigned char)peek_next(lexer))) {
             is_float = true;
             advance(lexer);
             while (isdigit((unsigned char)peek(lexer))) {

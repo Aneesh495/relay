@@ -107,6 +107,20 @@ PRINT 7 XOR 3
             self.assertEqual(reference.returncode, 0, reference.stderr)
             self.assertEqual(reference.stdout.split(), expected)
 
+    def test_leading_decimal_literals_in_both_runners(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "leading decimals.bas"
+            source.write_text("PRINT .5 + .25\nPRINT -.125\nPRINT .5e1\n", encoding="utf-8")
+            commands = [[sys.executable, "-m", "tools.pyrelay.runner", str(source)]]
+            native = ROOT / "bin" / "relay"
+            if native.is_file():
+                commands.append([str(native), "run", str(source)])
+            for command in commands:
+                with self.subTest(command=command[0]):
+                    result = subprocess.run(command, cwd=ROOT, text=True, capture_output=True, timeout=10)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual([float(line) for line in result.stdout.splitlines()], [0.75, -0.125, 5.0])
+
     def test_missing_source_is_runtime_error(self):
         with tempfile.TemporaryDirectory() as directory:
             missing = str(Path(directory) / "does not exist.bas")
