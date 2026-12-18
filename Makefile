@@ -12,6 +12,7 @@ INC_DIR := runtime/include
 TEST_DIR := runtime/tests
 
 SRCS := $(wildcard $(SRC_DIR)/*.c)
+HEADERS := $(wildcard $(INC_DIR)/*.h)
 OBJS := $(patsubst $(SRC_DIR)/%.c, $(BIN_DIR)/%.o, $(filter-out $(SRC_DIR)/relay_main.c, $(SRCS)))
 
 TARGET := $(BIN_DIR)/relay
@@ -25,10 +26,10 @@ all: $(TARGET)
 $(BIN_DIR):
 	mkdir -p $(BIN_DIR)
 
-$(BIN_DIR)/%.o: $(SRC_DIR)/%.c | $(BIN_DIR)
+$(BIN_DIR)/%.o: $(SRC_DIR)/%.c $(HEADERS) | $(BIN_DIR)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(TARGET): $(SRCS) | $(BIN_DIR)
+$(TARGET): $(SRCS) $(HEADERS) | $(BIN_DIR)
 	$(CC) $(CFLAGS) $(SRCS) -o $(TARGET) $(LDLIBS)
 
 test-native: $(TEST_VM_TARGET) $(TEST_COMPILER_TARGET)
@@ -36,10 +37,10 @@ test-native: $(TEST_VM_TARGET) $(TEST_COMPILER_TARGET)
 	./$(TEST_VM_TARGET)
 	./$(TEST_COMPILER_TARGET)
 
-$(TEST_VM_TARGET): $(TEST_DIR)/test_vm.c $(OBJS) | $(BIN_DIR)
+$(TEST_VM_TARGET): $(TEST_DIR)/test_vm.c $(OBJS) $(HEADERS) | $(BIN_DIR)
 	$(CC) $(CFLAGS) $< $(OBJS) -o $@ $(LDLIBS)
 
-$(TEST_COMPILER_TARGET): $(TEST_DIR)/test_compiler.c $(OBJS) | $(BIN_DIR)
+$(TEST_COMPILER_TARGET): $(TEST_DIR)/test_compiler.c $(OBJS) $(HEADERS) | $(BIN_DIR)
 	$(CC) $(CFLAGS) $< $(OBJS) -o $@ $(LDLIBS)
 
 test-basic: $(TARGET)
