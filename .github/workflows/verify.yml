@@ -18,3 +18,18 @@ jobs:
           persist-credentials: false
       - name: Test the native and Python BASIC runtimes
         run: make test CC=cc
+      - name: Verify incremental builds track header edits
+        run: |
+          make all bin/test_vm bin/test_compiler CC=cc
+          make -q all bin/test_vm bin/test_compiler CC=cc
+          touch runtime/include/relay_vm.h
+          for target in all bin/test_vm bin/test_compiler; do
+            status=0
+            make -q "$target" CC=cc || status=$?
+            if [[ "$status" != 1 ]]; then
+              echo "Expected a rebuild after relay_vm.h changed: $target (make exit $status)" >&2
+              exit 1
+            fi
+          done
+          make test CC=cc
+          make -q all bin/test_vm bin/test_compiler CC=cc
