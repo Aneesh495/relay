@@ -258,8 +258,9 @@ class Lexer:
                         self.line += 1
                         self.col = 1
                     chars.append(self._advance())
-                if self._peek() == '"':
-                    self._advance()
+                if self._peek() != '"':
+                    raise ValueError(f"Unterminated string at line {start_line}, column {start_col}")
+                self._advance()
                 tokens.append(Token(TokenType.STRING_LIT, "".join(chars), start_line, start_col))
                 continue
 
