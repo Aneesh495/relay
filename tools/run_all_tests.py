@@ -39,6 +39,20 @@ def main():
     print(f"Python: {sys.version.split()[0]} | Platform: {sys.platform}")
     print("-" * 80)
 
+    basic_pattern = "tests/basic/*.bas"
+    integration_pattern = "tests/integration/*.bas"
+    structural_script = "tests/structural/test_zero_em_dashes.py"
+    basic_tests = sorted(glob.glob(basic_pattern))
+    integration_tests = sorted(glob.glob(integration_pattern))
+    for location, present in (
+        (basic_pattern, basic_tests),
+        (integration_pattern, integration_tests),
+        (structural_script, os.path.isfile(structural_script)),
+    ):
+        if not present:
+            print(f" [FAIL] Required test fixtures missing: {location}", file=sys.stderr)
+            return 1
+
     total_suites = 0
     passed_suites = 0
 
@@ -66,7 +80,6 @@ def main():
             print("  ----------------------")
 
     # 2. BASIC Unit Tests (Native VM)
-    basic_tests = sorted(glob.glob("tests/basic/*.bas"))
     print("\n[PHASE 2] BASIC UNIT TEST SUITES (NATIVE C VM):")
     for b_file in basic_tests:
         total_suites += 1
@@ -83,7 +96,6 @@ def main():
             print("  ----------------------")
 
     # 3. BASIC Integration Tests (Native VM)
-    integration_tests = sorted(glob.glob("tests/integration/*.bas"))
     print("\n[PHASE 3] BASIC INTEGRATION SUITES (NATIVE C VM):")
     for b_file in integration_tests:
         total_suites += 1
@@ -117,20 +129,18 @@ def main():
             print("  ----------------------")
 
     # 5. Structural Zero Em Dash Test
-    structural_script = "tests/structural/test_zero_em_dashes.py"
-    if os.path.exists(structural_script):
-        print("\n[PHASE 5] STRUCTURAL COMPLIANCE AND CODE INTEGRITY:")
-        total_suites += 1
-        success, out, elapsed = run_command([sys.executable, structural_script], "Zero Em Dash Verification")
-        status = "PASS" if success else "FAIL"
-        if success:
-            passed_suites += 1
-        print(f"  [{status}] Zero Em Dash Verification Across Repository  ({elapsed*1000:6.1f} ms)")
-        if not success:
-            print("  --- Output Snippet ---")
-            for line in out.strip().splitlines()[-8:]:
-                print(f"    {line}")
-            print("  ----------------------")
+    print("\n[PHASE 5] STRUCTURAL COMPLIANCE AND CODE INTEGRITY:")
+    total_suites += 1
+    success, out, elapsed = run_command([sys.executable, structural_script], "Zero Em Dash Verification")
+    status = "PASS" if success else "FAIL"
+    if success:
+        passed_suites += 1
+    print(f"  [{status}] Zero Em Dash Verification Across Repository  ({elapsed*1000:6.1f} ms)")
+    if not success:
+        print("  --- Output Snippet ---")
+        for line in out.strip().splitlines()[-8:]:
+            print(f"    {line}")
+        print("  ----------------------")
 
     print("\n" + "=" * 80)
     pct = (100.0 * passed_suites / total_suites) if total_suites else 0.0
@@ -144,4 +154,4 @@ def main():
         sys.exit(0)
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

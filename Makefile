@@ -46,6 +46,7 @@ $(TEST_COMPILER_TARGET): $(TEST_DIR)/test_compiler.c $(OBJS) $(HEADERS) | $(BIN_
 test-basic: $(TARGET)
 	@echo "==> Running BASIC test suite via native engine and Python runner..."
 	python3 tests/structural/test_pyrelay_cli.py
+	python3 tests/structural/test_runner_inventory.py
 	python3 tools/run_all_tests.py
 
 test: test-native test-basic
