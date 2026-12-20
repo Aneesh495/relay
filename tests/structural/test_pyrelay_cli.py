@@ -121,6 +121,15 @@ PRINT 7 XOR 3
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertEqual([float(line) for line in result.stdout.splitlines()], [0.75, -0.125, 5.0])
 
+    def test_unterminated_string_is_not_executed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory, "truncated.bas")
+            source.write_text('PRINT "truncated', encoding="utf-8")
+            result = self.run_cli(str(source))
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("Unterminated string at line 1, column 7", result.stderr)
+
     def test_missing_source_is_runtime_error(self):
         with tempfile.TemporaryDirectory() as directory:
             missing = str(Path(directory) / "does not exist.bas")
